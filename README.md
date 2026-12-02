@@ -94,8 +94,11 @@ That removes the program only. To remove the entries as well, delete the folder 
 
 ## What is in this repository
 
+How the source fits together is in [EXPLAINED.md](EXPLAINED.md).
+
 | Path | What it does |
 | --- | --- |
+| `EXPLAINED.md` | How the code works |
 | `electron/main.mjs` | Opens the window and reads and writes `ledger.json` |
 | `electron/preload.cjs` | The only bridge from the window to those files |
 | `server/format.mjs` | Checks the JSON and writes the compact form |
