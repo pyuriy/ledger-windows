@@ -29,7 +29,7 @@ The window is sandboxed. `nodeIntegration` is off and `contextIsolation` is on, 
 
 ## How the window starts
 
-[electron/main.mjs](electron/main.mjs) calls `app.setName("Ledger")` before the app is ready. Electron uses that name for the data folder.
+[electron/main.mjs](electron/main.mjs) calls `app.setName("Ledger")` before the app is ready. That sets the application name. It does not choose where `ledger.json` is written. The data path is `ledgerFile()`, described below.
 
 `app.requestSingleInstanceLock()` takes a lock. If Ledger is already running, this process quits, and the first process receives `second-instance`, restores the window if it was minimized, and focuses it. Two windows would otherwise write the same file.
 
