@@ -25,7 +25,7 @@ The window is sandboxed. `nodeIntegration` is off and `contextIsolation` is on, 
 
 `npm run dev` only starts Vite in a browser. That mode has no `window.ledgerDesktop`, so nothing is written to `ledger.json`. Use `npm start` when you want the desktop file.
 
-`npm run dist` builds the page and then runs electron-builder. The installer contains `dist/`, `electron/`, `server/format.mjs`, and `package.json`. It does not contain the TypeScript source. `signAndEditExecutable` is false, so the build does not ask Windows for a code-signing tool. The installer is therefore unsigned.
+`npm run dist` builds the page and then runs electron-builder with the Windows `portable` target. The result is one file, `release/ledger.exe`. That file is a self-extracting package: when you double-click it, it unpacks into a temporary folder and runs from there. The file you keep is still only `ledger.exe`. `signAndEditExecutable` is false, so the build does not ask Windows for a code-signing tool. The file is therefore unsigned.
 
 ## How the window starts
 
@@ -41,25 +41,24 @@ Closing the window quits the process. There is no tray icon.
 
 ## Where the file is
 
-The path is `path.join(app.getPath("userData"), "ledger.json")`.
+`ledgerFile()` in [electron/main.mjs](electron/main.mjs) picks the path.
 
-On Windows, after `app.setName("Ledger")`, that is:
+1. `LEDGER_DATA_FILE`, if that variable is set.
+2. Otherwise `PORTABLE_EXECUTABLE_DIR` plus `ledger.json`. electron-builder sets that variable to the folder of the `ledger.exe` you double-clicked. The process itself is running from a temp unpack, so `process.execPath` would be the wrong folder.
+3. Otherwise, for a packaged build that is not the portable wrapper, the folder of the executable.
+4. Otherwise, while running `npm start`, the current working directory. That is the cloned repository.
 
-```text
-%APPDATA%\Ledger\ledger.json
-```
+So a copy at `Documents\Ledger\ledger.exe` stores `Documents\Ledger\ledger.json`. The folder must be writable. `Program Files` is not. If the save throws, the window shows the path and the reason.
 
-which is usually `C:\Users\<you>\AppData\Roaming\Ledger\ledger.json`.
+`writeLedger()` writes `ledger.json.tmp` in that same folder, then renames it onto `ledger.json`. The rename replaces the old file in one step.
 
-`LEDGER_DATA_FILE` replaces that path when the variable is set. The app does not document a settings screen for it.
-
-`writeLedger()` creates the folder, writes `ledger.json.tmp`, then renames it onto `ledger.json`. The rename replaces the old file in one step, so a crash mid-write does not leave a half-written ledger.
+Chromium still keeps its own cache, including the localStorage copy, under the normal Electron user-data folder. That cache is not the ledger you edit. The file next to `ledger.exe` is.
 
 ## What the page does on startup
 
 [src/main.tsx](src/main.tsx) renders `LedgerApp` into `#root`.
 
-The entries in memory live in a Zustand store, [src/lib/budget/store.ts](src/lib/budget/store.ts). The persisted slice is `transactions`, `goal`, and `expenseCategories`, under the localStorage key `ledger-budget-v1`. In this app that localStorage is inside Electron's Chromium profile, in the same `%APPDATA%\Ledger` folder, not in a normal browser profile. `hydrated` is not stored.
+The entries in memory live in a Zustand store, [src/lib/budget/store.ts](src/lib/budget/store.ts). The persisted slice is `transactions`, `goal`, and `expenseCategories`, under the localStorage key `ledger-budget-v1`. That localStorage is a cache inside Electron. `hydrated` is not stored. The file next to `ledger.exe` is the one that wins on the next launch.
 
 `skipHydration: true` means the first paint does not read localStorage yet. `LedgerApp` does this, in order:
 
@@ -172,7 +171,7 @@ You add a $12.50 grocery entry dated today.
 4. The subscription sees the new `transactions` array and calls `queueSave()`.
 5. `toFile()` turns the whole ledger into the compact object.
 6. `ledgerDesktop.save` sends it to `ledger:save`.
-7. The main process checks it with `fromAny()`, writes `ledger.json.tmp`, and renames it onto `%APPDATA%\Ledger\ledger.json`.
+7. The main process checks it with `fromAny()`, writes `ledger.json.tmp` beside `ledger.exe`, and renames it onto `ledger.json`.
 8. React renders again. `inMonth()` keeps today's month, `totals()` subtracts `1250` from the remaining balance, and `breakdown()` adds `1250` to Groceries.
 
 Editing, deleting, the goal, categories, and CSV import follow the same path once the store has changed. The main process never edits a single row. It replaces the whole file.

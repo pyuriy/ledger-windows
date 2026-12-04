@@ -19,7 +19,7 @@ npm start
 
 `npm install` downloads the app libraries and Electron. The first run can take a few minutes. `npm start` builds the page and opens the Ledger window. Close the window to quit.
 
-### Install it like a normal Windows program
+### Build the one file, ledger.exe
 
 From the same folder, after `npm install`:
 
@@ -27,31 +27,27 @@ From the same folder, after `npm install`:
 npm run dist
 ```
 
-This writes an installer at:
+This writes one program:
 
 ```text
-release\Ledger Setup 1.0.0.exe
+release\ledger.exe
 ```
 
-Double-click that file.
+Copy `ledger.exe` anywhere you can save files, such as `Documents\Ledger`. Do not put it in `Program Files`. Double-click it. There is no installer and no Start menu entry.
 
-Windows may say the publisher is unknown, because this installer is not signed. If you built it yourself: **More info**, then **Run anyway**.
+Windows may say the publisher is unknown, because this file is not signed. If you built it yourself: **More info**, then **Run anyway**.
 
-The installer lets you choose a folder. It adds a Start menu shortcut named **Ledger**. You can then start Ledger without Node.js or a terminal.
+The first start is slower. `ledger.exe` unpacks itself into a temporary folder, then opens the window. You still only keep and run that one file.
 
 ## Where the entries are saved
 
-The file is:
+The file is `ledger.json` in the same folder as `ledger.exe`.
 
-```text
-%APPDATA%\Ledger\ledger.json
-```
+If `ledger.exe` is in `Documents\Ledger`, the entries are `Documents\Ledger\ledger.json`. Quit Ledger before you copy or edit that file. Deleting `ledger.json` clears the ledger. Deleting `ledger.exe` removes the program.
 
-To open that folder: press `Win+R`, paste `%APPDATA%\Ledger`, and press Enter.
+If you already use the Docker copy of Ledger, quit this app, then copy that `data\ledger.json` into the folder that contains `ledger.exe`.
 
-The file is plain JSON. Amounts are in cents. Removing the program does not delete this folder. Deleting `ledger.json` clears the ledger.
-
-If you already use the Docker copy of Ledger, you can move that `data\ledger.json` here. Quit Ledger first, copy the file to `%APPDATA%\Ledger\ledger.json`, then start Ledger again.
+`npm start`, while you are working from the source, writes `ledger.json` in the cloned folder instead.
 
 ## Use the app
 
@@ -84,13 +80,11 @@ npm install
 npm start
 ```
 
-To replace an installed copy, run `npm run dist` again and run the new installer.
+To replace the program, run `npm run dist` again and copy the new `release\ledger.exe` over the old one. Leave `ledger.json` where it is.
 
-## Uninstall
+## Remove it
 
-**Settings**, **Apps**, **Installed apps**, **Ledger**, **Uninstall**.
-
-That removes the program only. To remove the entries as well, delete the folder `%APPDATA%\Ledger`.
+Delete `ledger.exe`. Delete `ledger.json` in that same folder if you also want the entries gone. There is nothing to uninstall in Settings.
 
 ## What is in this repository
 
@@ -103,6 +97,6 @@ How the source fits together is in [EXPLAINED.md](EXPLAINED.md).
 | `electron/preload.cjs` | The only bridge from the window to those files |
 | `server/format.mjs` | Checks the JSON and writes the compact form |
 | `src/` | The budget page: balance, categories, chart, CSV |
-| `package.json` | `npm start` runs the app. `npm run dist` builds the installer |
+| `package.json` | `npm start` runs the app. `npm run dist` builds `release\ledger.exe` |
 
 Only one Ledger window runs at a time. A second launch focuses the window that is already open.

@@ -8,11 +8,18 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 app.setName("Ledger");
 
-const dataFile = process.env.LEDGER_DATA_FILE || path.join(app.getPath("userData"), "ledger.json");
+function ledgerFile() {
+  if (process.env.LEDGER_DATA_FILE) return process.env.LEDGER_DATA_FILE;
+  // The portable ledger.exe unpacks itself into a temp folder. PORTABLE_EXECUTABLE_DIR
+  // is the folder the user actually double-clicked, which is where the data must stay.
+  const dir = process.env.PORTABLE_EXECUTABLE_DIR
+    || (app.isPackaged ? path.dirname(process.execPath) : process.cwd());
+  return path.join(dir, "ledger.json");
+}
 
 function readLedger() {
   try {
-    const parsed = JSON.parse(readFileSync(dataFile, "utf8"));
+    const parsed = JSON.parse(readFileSync(ledgerFile(), "utf8"));
     const stored = fromAny(parsed);
     if (!stored) return null;
     const file = toFile(stored);
@@ -25,6 +32,7 @@ function readLedger() {
 }
 
 function writeLedger(file) {
+  const dataFile = ledgerFile();
   mkdirSync(path.dirname(dataFile), { recursive: true });
   const tmp = `${dataFile}.tmp`;
   writeFileSync(tmp, JSON.stringify(file));
@@ -71,10 +79,21 @@ if (!gotLock) {
   });
 
   ipcMain.handle("ledger:load", () => readLedger());
-  ipcMain.handle("ledger:save", (_event, payload) => {
+  ipcMain.handle("ledger:save", (event, payload) => {
     const stored = fromAny(payload);
     if (!stored) throw new Error("invalid");
-    writeLedger(toFile(stored));
+    try {
+      writeLedger(toFile(stored));
+    } catch (error) {
+      const owner = BrowserWindow.fromWebContents(event.sender);
+      dialog.showMessageBoxSync(owner, {
+        type: "error",
+        title: "Ledger",
+        message: "Could not save ledger.json next to ledger.exe.",
+        detail: `${ledgerFile()}\n\n${error instanceof Error ? error.message : "Save failed."}\n\nPut ledger.exe in a folder you can write to, such as Documents.`,
+      });
+      throw error;
+    }
     return true;
   });
   ipcMain.handle("ledger:export-csv", async (event, name, text) => {
